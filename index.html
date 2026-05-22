@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Predictive Analytics - Historical Data & Trend Forecasting</title>
+  <!-- Google Fonts & Stylesheet -->
+  <link rel="stylesheet" href="index.css">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- PapaParse CDN for CSV Parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="logo-container">
+        <div class="logo-icon"><i data-lucide="line-chart"></i></div>
+        <span class="logo-text">ForecasTrend</span>
+      </div>
+      
+      <nav class="nav-menu">
+        <a href="#" class="nav-item active" data-target="dashboard">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="#" class="nav-item" data-target="data-cleansing">
+          <i data-lucide="database-backup"></i>
+          <span>Data Prep & Clean</span>
+        </a>
+        <a href="#" class="nav-item" data-target="model-builder">
+          <i data-lucide="cpu"></i>
+          <span>Model Tuning</span>
+        </a>
+        <a href="#" class="nav-item" data-target="academy">
+          <i data-lucide="graduation-cap"></i>
+          <span>Forecasting Academy</span>
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="theme-switch-container">
+          <button class="theme-btn active" id="dark-theme-btn" onclick="setTheme('dark')">
+            <i data-lucide="moon"></i>
+            <span>Dark</span>
+          </button>
+          <button class="theme-btn" id="light-theme-btn" onclick="setTheme('light')">
+            <i data-lucide="sun"></i>
+            <span>Light</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-viewport">
+      <!-- Header Bar -->
+      <header class="header-bar">
+        <div class="header-meta">
+          <h1 id="view-title">Predictive Analytics Dashboard</h1>
+          <p id="view-subtitle">Monitor historical trends, train forecasting models, and view model evaluation metrics.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" onclick="window.print()">
+            <i data-lucide="printer"></i> Print Report
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW: DASHBOARD -->
+      <section id="dashboard" class="dashboard-view active">
+        <!-- KPI Metrics Grid -->
+        <div class="grid-cols-4">
+          <div class="glass-card kpi-card kpi-r2">
+            <span class="kpi-label">Coefficient of Determination (R²)</span>
+            <div class="kpi-value" id="metric-r2">0.000</div>
+            <span class="kpi-desc" id="desc-r2">Goodness of fit (higher is better, max 1.0)</span>
+          </div>
+          <div class="glass-card kpi-card kpi-mae">
+            <span class="kpi-label">Mean Absolute Error (MAE)</span>
+            <div class="kpi-value" id="metric-mae">0.000</div>
+            <span class="kpi-desc" id="desc-mae">Average magnitude of the absolute errors</span>
+          </div>
+          <div class="glass-card kpi-card kpi-rmse">
+            <span class="kpi-label">Root Mean Squared Error (RMSE)</span>
+            <div class="kpi-value" id="metric-rmse">0.000</div>
+            <span class="kpi-desc" id="desc-rmse">Standard deviation of the residuals</span>
+          </div>
+          <div class="glass-card kpi-card kpi-mape">
+            <span class="kpi-label">Mean Absolute Percentage Error (MAPE)</span>
+            <div class="kpi-value" id="metric-mape">0.0%</div>
+            <span class="kpi-desc" id="desc-mape">Average percentage error relative to actuals</span>
+          </div>
+        </div>
+
+        <!-- Main Forecasting Chart & Sidebar Insights -->
+        <div class="grid-dashboard-main">
+          <!-- Primary Chart Card -->
+          <div class="glass-card">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="trending-up"></i> Historical Fit & Future Forecast</span>
+              <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="downloadForecastCSV()">
+                  <i data-lucide="download"></i> Download Forecast
+                </button>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="forecastChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Automated Insights & Parameters summary -->
+          <div class="glass-card">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="sparkles"></i> Automated Insights</span>
+            </div>
+            <div class="insights-container" id="insights-container">
+              <!-- Rendered via JS -->
+              <div class="insight-badge insight-neutral">
+                <i data-lucide="info"></i>
+                <div>
+                  <strong>Model Fitted:</strong>
+                  <p id="model-fit-summary">No model trained yet. Choose a dataset and model to begin forecasting.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Charts & Table Grid -->
+        <div class="grid-cols-3">
+          <!-- Residual Analysis Chart -->
+          <div class="glass-card" style="grid-column: span 2;">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="bar-chart-2"></i> Model Residuals (Errors) Distribution</span>
+            </div>
+            <div class="residual-chart-wrapper">
+              <canvas id="residualsChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Active Dataset Info -->
+          <div class="glass-card">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="info"></i> Active Data Summary</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.9rem;">
+              <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.4rem;">
+                <span style="color: var(--text-secondary);">Total Points:</span>
+                <strong id="summary-total-points">0</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.4rem;">
+                <span style="color: var(--text-secondary);">Mean Value:</span>
+                <strong id="summary-mean">0.00</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.4rem;">
+                <span style="color: var(--text-secondary);">Min / Max:</span>
+                <strong id="summary-minmax">0.00 / 0.00</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.4rem;">
+                <span style="color: var(--text-secondary);">Standard Deviation:</span>
+                <strong id="summary-stddev">0.00</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Data Range:</span>
+                <strong id="summary-range">N/A</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: DATA PREP & CLEAN -->
+      <section id="data-cleansing" class="dashboard-view">
+        <div class="grid-cols-2">
+          <!-- Step 1: Upload or Choose presets -->
+          <div class="glass-card">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="file-up"></i> Load Historical Dataset</span>
+            </div>
+            
+            <div class="form-group">
+              <label>Select Preset Dataset</label>
+              <div class="preset-grid" id="presets-container">
+                <!-- Preset buttons populated by JS -->
+              </div>
+            </div>
+
+            <div style="text-align: center; margin: 1.5rem 0; color: var(--text-muted); font-weight: 600; font-size: 0.9rem;">
+              — OR UPLOAD YOUR OWN CSV —
+            </div>
+
+            <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+              <i data-lucide="cloud-upload" class="upload-icon"></i>
+              <div class="upload-title">Drag & Drop CSV File here</div>
+              <div class="upload-text">or click to browse local files</div>
+              <input type="file" id="file-input" accept=".csv" style="display: none;" onchange="handleFileSelect(event)">
+            </div>
+          </div>
+
+          <!-- Step 2: Data Preprocessing Parameters -->
+          <div class="glass-card">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="database"></i> Preprocessing & Cleaning Rules</span>
+            </div>
+            
+            <!-- Missing values -->
+            <div class="form-group">
+              <label for="impute-method">Handle Missing Values (Null / NaN)</label>
+              <select id="impute-method" class="form-control" onchange="applyPreprocessing()">
+                <option value="forward_fill">Forward Fill (Carry last valid value forward)</option>
+                <option value="mean">Impute with Mean (Average of valid data)</option>
+                <option value="median">Impute with Median (Middle value of data)</option>
+                <option value="drop">Drop Rows (Remove incomplete records)</option>
+              </select>
+            </div>
+
+            <!-- Outlier removal -->
+            <div class="form-group" style="margin-top: 1.5rem;">
+              <div class="switch-group">
+                <span class="switch-label">Enable Outlier Handling</span>
+                <label class="switch">
+                  <input type="checkbox" id="outlier-toggle" onchange="toggleOutlierInputs()" checked>
+                  <span class="slider-toggle"></span>
+                </label>
+              </div>
+            </div>
+
+            <div id="outlier-settings">
+              <div class="form-group">
+                <label for="outlier-action">Outlier Action</label>
+                <select id="outlier-action" class="form-control" onchange="applyPreprocessing()">
+                  <option value="clip">Clip outliers to threshold limits</option>
+                  <option value="remove">Remove outlier rows entirely</option>
+                </select>
+              </div>
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>Z-Score Outlier Threshold</span>
+                  <span class="slider-val" id="outlier-threshold-val">3.0</span>
+                </div>
+                <input type="range" id="outlier-threshold" min="1.5" max="4.0" step="0.1" value="3.0" class="slider-input" oninput="updateSliderVal(this, 'outlier-threshold-val'); applyPreprocessing()">
+                <small style="color: var(--text-muted); font-size: 0.75rem; display: block; margin-top: 0.25rem;">
+                  Points further than threshold standard deviations from the mean are treated as outliers.
+                </small>
+              </div>
+            </div>
+
+            <!-- Feature scaling -->
+            <div class="form-group" style="margin-top: 1.5rem;">
+              <label for="scaling-method">Target Feature Scaling</label>
+              <select id="scaling-method" class="form-control" onchange="applyPreprocessing()">
+                <option value="none">None (Raw original units)</option>
+                <option value="minmax">Min-Max Scaling (Scale values to [0, 1])</option>
+                <option value="standardize">Standardization (Zero mean, Unit variance)</option>
+              </select>
+              <small style="color: var(--text-muted); font-size: 0.75rem;">Scaling increases numerical stability for high degrees polynomial regression.</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cleansed Data Preview Table -->
+        <div class="glass-card">
+          <div class="glass-card-header">
+            <span class="glass-card-title"><i data-lucide="eye"></i> Raw vs. Preprocessed Data Preview</span>
+          </div>
+          <div class="data-table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Index</th>
+                  <th>Date / Timeline</th>
+                  <th>Raw Value</th>
+                  <th>Preprocessed Value</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="preview-table-body">
+                <!-- Rendered via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: MODEL BUILDER & TUNING -->
+      <section id="model-builder" class="dashboard-view">
+        <div class="grid-cols-3">
+          <!-- Model Selection -->
+          <div class="glass-card" style="grid-column: span 1;">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="settings-2"></i> Model Tuning Parameters</span>
+            </div>
+
+            <div class="form-group">
+              <label for="model-type">Forecasting Model</label>
+              <select id="model-type" class="form-control" onchange="handleModelChange()">
+                <optgroup label="Regression Models">
+                  <option value="linear" selected>Linear Regression</option>
+                  <option value="polynomial">Polynomial Regression</option>
+                  <option value="exponential">Exponential Regression</option>
+                </optgroup>
+                <optgroup label="Smoothing Models">
+                  <option value="sma">Simple Moving Average (SMA)</option>
+                  <option value="ema">Exponential Moving Average (EMA)</option>
+                </optgroup>
+                <optgroup label="Time-Series Forecasting">
+                  <option value="holtwinters">Holt-Winters Seasonal Model</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <!-- Dynamic Model Hyperparameters -->
+            <!-- Polynomial Params -->
+            <div class="form-group param-group" id="params-poly" style="display: none;">
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>Polynomial Degree</span>
+                  <span class="slider-val" id="poly-degree-val">2</span>
+                </div>
+                <input type="range" id="poly-degree" min="2" max="5" step="1" value="2" class="slider-input" oninput="updateSliderVal(this, 'poly-degree-val'); executeModelPipeline()">
+              </div>
+            </div>
+
+            <!-- SMA Params -->
+            <div class="form-group param-group" id="params-sma" style="display: none;">
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>SMA Window Size</span>
+                  <span class="slider-val" id="sma-window-val">5</span>
+                </div>
+                <input type="range" id="sma-window" min="2" max="30" step="1" value="5" class="slider-input" oninput="updateSliderVal(this, 'sma-window-val'); executeModelPipeline()">
+              </div>
+            </div>
+
+            <!-- EMA Params -->
+            <div class="form-group param-group" id="params-ema" style="display: none;">
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>EMA Smoothing (Alpha)</span>
+                  <span class="slider-val" id="ema-alpha-val">0.30</span>
+                </div>
+                <input type="range" id="ema-alpha" min="0.05" max="1.0" step="0.05" value="0.30" class="slider-input" oninput="updateSliderVal(this, 'ema-alpha-val'); executeModelPipeline()">
+              </div>
+            </div>
+
+            <!-- Holt Winters Params -->
+            <div id="params-holtwinters" class="param-group" style="display: none;">
+              <div class="form-group">
+                <label for="hw-period">Seasonality Period (L)</label>
+                <select id="hw-period" class="form-control" onchange="executeModelPipeline()">
+                  <option value="7" selected>7 Steps (Weekly seasonality for daily data)</option>
+                  <option value="12">12 Steps (Annual seasonality for monthly data)</option>
+                  <option value="30">30 Steps (Monthly seasonality for daily data)</option>
+                  <option value="4">4 Steps (Quarterly seasonality)</option>
+                </select>
+              </div>
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>Level Coefficient (α)</span>
+                  <span class="slider-val" id="hw-alpha-val">0.20</span>
+                </div>
+                <input type="range" id="hw-alpha" min="0.01" max="0.99" step="0.05" value="0.20" class="slider-input" oninput="updateSliderVal(this, 'hw-alpha-val'); executeModelPipeline()">
+              </div>
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>Trend Coefficient (β)</span>
+                  <span class="slider-val" id="hw-beta-val">0.10</span>
+                </div>
+                <input type="range" id="hw-beta" min="0.01" max="0.99" step="0.05" value="0.10" class="slider-input" oninput="updateSliderVal(this, 'hw-beta-val'); executeModelPipeline()">
+              </div>
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>Seasonal Coefficient (γ)</span>
+                  <span class="slider-val" id="hw-gamma-val">0.30</span>
+                </div>
+                <input type="range" id="hw-gamma" min="0.01" max="0.99" step="0.05" value="0.30" class="slider-input" oninput="updateSliderVal(this, 'hw-gamma-val'); executeModelPipeline()">
+              </div>
+            </div>
+
+            <!-- General Evaluation Split & Forecasting Horizon -->
+            <div style="border-top: 1px solid var(--glass-border); padding-top: 1.5rem; margin-top: 1rem;">
+              <div class="slider-container">
+                <div class="slider-header">
+                  <span>Training Data Split</span>
+                  <span class="slider-val" id="train-split-val">80%</span>
+                </div>
+                <input type="range" id="train-split" min="50" max="95" step="5" value="80" class="slider-input" oninput="updateSliderVal(this, 'train-split-val', '%'); executeModelPipeline()">
+                <small style="color: var(--text-muted); font-size: 0.75rem;">Remaining data is used as the test set to evaluate model metrics.</small>
+              </div>
+
+              <div class="slider-container" style="margin-top: 1.25rem;">
+                <div class="slider-header">
+                  <span>Future Forecast Horizon</span>
+                  <span class="slider-val" id="forecast-horizon-val">30 steps</span>
+                </div>
+                <input type="range" id="forecast-horizon" min="5" max="120" step="5" value="30" class="slider-input" oninput="updateSliderVal(this, 'forecast-horizon-val', ' steps'); executeModelPipeline()">
+                <small style="color: var(--text-muted); font-size: 0.75rem;">Number of time-steps to project into the future.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Model Math summary / Description -->
+          <div class="glass-card" style="grid-column: span 2; display: flex; flex-direction: column;">
+            <div class="glass-card-header">
+              <span class="glass-card-title"><i data-lucide="binary"></i> Model Equation & Coefficients</span>
+            </div>
+            
+            <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 1.25rem;">
+              <div style="background: var(--bg-tertiary); padding: 1.25rem; border: 1px solid var(--glass-border); border-radius: 8px;">
+                <label style="font-size: 0.85rem; font-weight: 700; color: var(--accent-color); text-transform: uppercase;">Mathematical Equation</label>
+                <div id="model-equation" class="math-formula" style="margin: 0.5rem 0 0 0; font-size: 1.05rem; font-family: monospace;">y = m * x + c</div>
+              </div>
+
+              <div>
+                <label style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; display: block; margin-bottom: 0.5rem;">Model Explanation</label>
+                <p id="model-details-explain" style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+                  Linear Regression models find a line of best fit through ordinary least squares. It identifies the overall steady upward or downward drift of the historical data over time.
+                </p>
+              </div>
+
+              <!-- Forecast forecast listings -->
+              <div style="flex-grow: 1; display: flex; flex-direction: column;">
+                <label style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; display: block; margin-bottom: 0.5rem;">Forecast Timeline Table</label>
+                <div class="data-table-container" style="max-height: 160px; flex-grow: 1;">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Forecast Step</th>
+                        <th>Projected Timeline</th>
+                        <th>Predicted Value</th>
+                        <th>Uncertainty (+/-)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="forecast-table-body">
+                      <!-- Rendered via JS -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: ACADEMY / EDUCATIONAL UNIT -->
+      <section id="academy" class="dashboard-view">
+        <div class="glass-card">
+          <div class="academy-grid">
+            <!-- Left tabs list -->
+            <div class="academy-tabs">
+              <button class="academy-tab-btn active" onclick="switchAcademyTab('intro')">Intro to Forecasting</button>
+              <button class="academy-tab-btn" onclick="switchAcademyTab('regression')">Linear & Non-linear Trends</button>
+              <button class="academy-tab-btn" onclick="switchAcademyTab('smoothing')">Moving Averages (SMA/EMA)</button>
+              <button class="academy-tab-btn" onclick="switchAcademyTab('holt')">Seasonality & Holt-Winters</button>
+              <button class="academy-tab-btn" onclick="switchAcademyTab('metrics')">Evaluating Model Accuracy</button>
+            </div>
+
+            <!-- Right panels content -->
+            <div class="academy-content">
+              <!-- Tab: Intro -->
+              <div class="academy-content-pane active" id="academy-intro">
+                <h2 class="academy-title">Introduction to Trend Forecasting</h2>
+                <p class="academy-desc">
+                  Time-series forecasting is the process of using historical data to predict future values. By analyzing data collected sequentially over time, we identify underlying patterns such as overall trajectory trends, cyclical seasonal variations, and noise.
+                </p>
+                <p class="academy-desc">
+                  To forecast successfully, you must complete four phases:
+                </p>
+                <div class="grid-cols-2" style="margin-top: 1.5rem;">
+                  <div style="background-color: var(--bg-tertiary); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                    <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent-color);"><i data-lucide="database" style="vertical-align: middle; margin-right: 0.4rem; height: 16px; width: 16px;"></i> 1. Data Cleaning</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">Handle missing readings via imputation, identify outliers that distort parameters, and optionally normalize the scale of coordinates.</p>
+                  </div>
+                  <div style="background-color: var(--bg-tertiary); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                    <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent-color);"><i data-lucide="split" style="vertical-align: middle; margin-right: 0.4rem; height: 16px; width: 16px;"></i> 2. Validation Splitting</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">Split datasets into Train (fits parameters) and Test sets (evaluates prediction accuracy against values withheld during training).</p>
+                  </div>
+                  <div style="background-color: var(--bg-tertiary); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                    <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent-color);"><i data-lucide="sliders" style="vertical-align: middle; margin-right: 0.4rem; height: 16px; width: 16px;"></i> 3. Parameter Fitting</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">Tune coefficients (slopes, polynomials, smoothing rates) to model either general drift trends or periodic seasonality loops.</p>
+                  </div>
+                  <div style="background-color: var(--bg-tertiary); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                    <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent-color);"><i data-lucide="badge-check" style="vertical-align: middle; margin-right: 0.4rem; height: 16px; width: 16px;"></i> 4. Evaluation</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">Analyze errors (residuals) to calculate indicators like R², MAE, and RMSE to determine if the model will predict future behavior reliably.</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab: Regression -->
+              <div class="academy-content-pane" id="academy-regression">
+                <h2 class="academy-title">Linear, Polynomial & Exponential Trend Models</h2>
+                <p class="academy-desc">
+                  Regression models find explicit algebraic relationships mapping elapsed time steps ($t$) directly to target values ($y$).
+                </p>
+                
+                <h3 style="font-size: 1.1rem; color: var(--text-primary); margin-top: 1rem;">1. Linear Regression</h3>
+                <p class="academy-desc" style="font-size: 0.9rem;">
+                  Assumes a constant growth rate over time. Fitted via Ordinary Least Squares (OLS) to solve slopes ($m$) and vertical offsets ($c$).
+                </p>
+                <div class="math-formula">y = m * t + c</div>
+
+                <h3 style="font-size: 1.1rem; color: var(--text-primary); margin-top: 1.5rem;">2. Polynomial Regression</h3>
+                <p class="academy-desc" style="font-size: 0.9rem;">
+                  Captures turning points, accelerations, and decelerations. Solved using Normal Equations with Gaussian Elimination.
+                </p>
+                <div class="math-formula">y = a₀ + a₁*t + a₂*t² + ... + a_d*t^d</div>
+
+                <h3 style="font-size: 1.1rem; color: var(--text-primary); margin-top: 1.5rem;">3. Exponential Regression</h3>
+                <p class="academy-desc" style="font-size: 0.9rem;">
+                  Fitted for compounds (e.g. compound interest, viral user signups). Formulated by fitting linear slopes to logarithmically transformed target coordinates: $\ln(y) = \ln(a) + b \cdot t$.
+                </p>
+                <div class="math-formula">y = a * e^(b * t)</div>
+                
+                <!-- Interactive Mini Playground for Math -->
+                <div style="border-top: 1px solid var(--glass-border); padding-top: 1.5rem; margin-top: 2rem;">
+                  <h3 style="font-size: 1.1rem; color: var(--accent-color); margin-bottom: 0.5rem;">Interactive Linear Equation Simulation</h3>
+                  <p class="academy-desc" style="font-size: 0.85rem;">Adjust the slope and intercept below to visualize how parameters build linear trajectories instantly.</p>
+                  
+                  <div class="play-row">
+                    <div style="flex: 1;">
+                      <div class="slider-container">
+                        <div class="slider-header"><span>Slope (m)</span><span class="slider-val" id="sim-m-val">1.5</span></div>
+                        <input type="range" id="sim-m" min="-5.0" max="5.0" step="0.5" value="1.5" class="slider-input" oninput="updateSliderVal(this, 'sim-m-val'); drawMathSimulation()">
+                      </div>
+                      <div class="slider-container">
+                        <div class="slider-header"><span>Intercept (c)</span><span class="slider-val" id="sim-c-val">10</span></div>
+                        <input type="range" id="sim-c" min="0" max="50" step="2" value="10" class="slider-input" oninput="updateSliderVal(this, 'sim-c-val'); drawMathSimulation()">
+                      </div>
+                    </div>
+                    
+                    <div class="play-box" style="flex: 1;">
+                      <canvas id="simCanvas" class="play-line-chart"></canvas>
+                      <div id="sim-formula" style="position: absolute; bottom: 10px; font-family: monospace; font-size: 0.8rem; background: var(--bg-primary); padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid var(--glass-border);">y = 1.50 * t + 10.00</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab: Smoothing -->
+              <div class="academy-content-pane" id="academy-smoothing">
+                <h2 class="academy-title">Moving Averages (SMA / EMA)</h2>
+                <p class="academy-desc">
+                  Moving averages smooth out short-term noise and fluctuations to reveal the underlying direction of a time-series.
+                </p>
+
+                <h3 style="font-size: 1.1rem; color: var(--text-primary); margin-top: 1rem;">Simple Moving Average (SMA)</h3>
+                <p class="academy-desc" style="font-size: 0.9rem;">
+                  Computes the average of values in a rolling window of size $k$. Older and newer data points receive equal weight.
+                </p>
+                <div class="math-formula">SMA_t = (Y_t + Y_{t-1} + ... + Y_{t-k+1}) / k</div>
+                
+                <h3 style="font-size: 1.1rem; color: var(--text-primary); margin-top: 1.5rem;">Exponential Moving Average (EMA)</h3>
+                <p class="academy-desc" style="font-size: 0.9rem;">
+                  Assigns exponentially decreasing weights to older observations. The parameter $\alpha$ (between 0 and 1) controls the weight of the current observation.
+                </p>
+                <div class="math-formula">EMA_t = α * Y_t + (1 - α) * EMA_{t-1}</div>
+                <p class="academy-desc" style="font-size: 0.85rem; color: var(--text-muted);">
+                  A high $\alpha$ value reacts quickly to recent data changes but preserves noise, whereas a low $\alpha$ value produces a smoother curve but responds more slowly to trends.
+                </p>
+              </div>
+
+              <!-- Tab: Holt-Winters -->
+              <div class="academy-content-pane" id="academy-holt">
+                <h2 class="academy-title">Seasonality & Holt-Winters Smoothing</h2>
+                <p class="academy-desc">
+                  Time-series data often contains cyclical patterns that repeat at regular intervals, such as weekly patterns in website traffic or monthly patterns in retail sales. Holt-Winters Triple Exponential Smoothing decomposes these patterns into three components:
+                </p>
+                
+                <div style="background-color: var(--bg-tertiary); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--glass-border); margin-bottom: 1.5rem;">
+                  <ul style="list-style-type: none; display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.9rem;">
+                    <li><strong>1. Level ($L_t$):</strong> The smoothed baseline value of the series, updated using coefficient $\alpha$.</li>
+                    <li><strong>2. Trend ($T_t$):</strong> The smoothed rate of growth or decline, updated using coefficient $\beta$.</li>
+                    <li><strong>3. Seasonal ($S_t$):</strong> The seasonal factor for the current point in the cycle, updated using coefficient $\gamma$ over period length $L$.</li>
+                  </ul>
+                </div>
+
+                <p class="academy-desc" style="font-size: 0.9rem;">
+                  These components are combined to generate forecasts $h$ steps into the future:
+                </p>
+                <div class="math-formula">Forecast(t + h) = L_t + h * T_t + S_{t + h - L * k}</div>
+                <p class="academy-desc" style="font-size: 0.85rem; color: var(--text-muted);">
+                  This model is highly effective for datasets with strong seasonal variations, such as daily weather indices or retail transactions.
+                </p>
+              </div>
+
+              <!-- Tab: Metrics -->
+              <div class="academy-content-pane" id="academy-metrics">
+                <h2 class="academy-title">Evaluating Model Accuracy</h2>
+                <p class="academy-desc">
+                  To evaluate how well a model predicts future values, we calculate metrics by comparing the model's predictions ($\hat{y}$) against the actual, observed data ($y$) in our test set.
+                </p>
+                
+                <div class="metrics-academy-cards">
+                  <div class="metrics-academy-card">
+                    <span class="metrics-academy-title">R-squared (R²)</span>
+                    <span class="metrics-academy-math">R² = 1 - (SS_res / SS_tot)</span>
+                    <p class="metrics-academy-text">Measures the proportion of variance explained by the model. Values range from 0 to 1. A value of 1.0 represents a perfect fit, while negative values indicate the model performs worse than a simple average.</p>
+                  </div>
+                  <div class="metrics-academy-card">
+                    <span class="metrics-academy-title">Mean Absolute Error (MAE)</span>
+                    <span class="metrics-academy-math">MAE = Σ|y_i - ŷ_i| / n</span>
+                    <p class="metrics-academy-text">The average magnitude of absolute errors. It treats all errors equally, providing a straightforward measure of the average forecast error in the data's original units.</p>
+                  </div>
+                  <div class="metrics-academy-card">
+                    <span class="metrics-academy-title">Root Mean Squared Error (RMSE)</span>
+                    <span class="metrics-academy-math">RMSE = √[Σ(y_i - ŷ_i)² / n]</span>
+                    <p class="metrics-academy-text">The square root of the average squared errors. Because errors are squared before averaging, RMSE penalizes larger errors more heavily, making it useful for identifying models with occasional large errors.</p>
+                  </div>
+                  <div class="metrics-academy-card">
+                    <span class="metrics-academy-title">Mean Absolute Percentage Error (MAPE)</span>
+                    <span class="metrics-academy-math">MAPE = 100% * Σ| (y_i - ŷ_i)/y_i | / n</span>
+                    <p class="metrics-academy-text">Expresses forecast errors as a percentage of actual values. This allows you to compare accuracy across different scales, though it can become unstable if actual values are close to zero.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: Custom CSV Column Mapper Dialog -->
+  <div class="modal-overlay" id="mapping-modal">
+    <div class="modal-card">
+      <h2 class="modal-header">Map CSV Headers</h2>
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
+        Your CSV file has multiple columns. Select which columns contain the timeline labels and the numerical values to analyze.
+      </p>
+      
+      <div class="form-group">
+        <label for="map-date-col">Timeline Column (X-Axis)</label>
+        <select id="map-date-col" class="form-control"></select>
+      </div>
+
+      <div class="form-group">
+        <label for="map-value-col">Value Column (Y-Axis)</label>
+        <select id="map-value-col" class="form-control"></select>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.75rem;">
+        <button class="btn btn-secondary" onclick="closeMappingModal()">Cancel</button>
+        <button class="btn" onclick="applyUploadedMapping()">Apply & Load</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Project scripts -->
+  <script src="datasets.js"></script>
+  <script src="models.js"></script>
+  <script src="index.js"></script>
+</body>
+</html>
